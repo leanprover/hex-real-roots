@@ -134,7 +134,7 @@ dyadic counts. These primitives belong here, not in the number-field layer.
 The query and replay declarations are implemented in `SignedRemainderChain.lean` and
 `Tarski.lean`, with array-loop replay invariants in `TarskiProofs.lean`.
 The ordered-domain kernel is shared with the
-[ordered-field frontend](../../SPEC/Libraries/hex-sturm.md). The companion
+[ordered-field frontend](../../HexSturm/SPEC/hex-sturm.md). The companion
 proves algebraic correspondence, produced-certificate acceptance and exact
 semantic domain equivalence. The root-sum theorem is proved in the development
 `HexQuerySemantics` adapters. Publication of that semantic layer and the
@@ -513,6 +513,28 @@ def ZPoly.isolateRealRoots? (p : ZPoly) : Option (RealRootIsolations p) :=
 The companion proves `ZPoly.isolateRealRoots? p ≠ none` for squarefree `p` (through
 the Sturm engine). Downstream libraries that need a total function
 (hex-rcf) obtain one by combining `ZPoly.isolateRealRoots?` with that theorem.
+
+`HexRealRoots/Tick.lean` gives interruptible forms of the drivers:
+`ZPoly.isolateRealRootsM`, `ZPoly.isolateDescartesM` and
+`ZPoly.isolateSturmM`, with `ZPoly.sturmChainM` and `ZPoly.spemM` for the
+chain and `mobiusTransformM` for the transform. Each runs in a caller's monad
+and calls the caller's `tick : m Unit` once per pseudo-division step, per
+chain step, per Horner step of a Möbius transform (and once after each
+transform), per step of the square-freeness gcd (`HexPoly`'s `gcdM`) and per
+visited interval. For the isolation drivers and `mobiusTransformM`,
+`fooM_id` proves `Id.run (fooM (pure ()) p) = foo p`; `ZPoly.sturmChainM`
+returns the chain together with its equation to `ZPoly.sturmChain`, which the
+isolation witnesses need, and `ZPoly.spemM` its result with its equation to
+`ZPoly.spem`. A tactic passes `Core.checkSystem`. Polling is
+cooperative: between two ticks there remain linear passes (denominator
+clearing, dilation, reversal, a sign scan, one evaluation of `p`, a primitive
+part) and, at each interval, the Sturm-chain sign evaluations, whose cost is
+the total size of the chain, quadratic in the degree for a full chain, and
+the final ordering check of `assemble?`, quadratic in the number of roots,
+which runs after the last tick.
+Without ticks, one Möbius transform of `x^4096 + 3x^2 - 5x + 7` on
+`(−rootBound p, rootBound p]` ran for about a minute on one CPU of the shared
+host. The pure drivers and their proofs are unchanged.
 
 ## Termination
 
